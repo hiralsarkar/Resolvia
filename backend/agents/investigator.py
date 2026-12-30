@@ -40,6 +40,7 @@ import rca  # noqa: E402
 
 MAX_ROUNDS = 3        # rounds of tool calls before it has to conclude
 MAX_RESULT_CHARS = 3000
+MAX_DOC_CHARS = 850    # per document, so three fit in one result
 QUIET = threading.local()  # set QUIET.on = True in a thread that runs cases in bulk
 
 SYSTEM = """You are the investigator in a post-trade break resolution system at an \
@@ -111,7 +112,15 @@ def _search(index_name, query, top_k, fields):
 
 def search_documents(query, top_k=3):
     """Broker confirmations, emails and notices most similar to the query."""
-    return _search("evidence_index", query, top_k, ("doc_id", "break_id", "text"))
+    hits = _search("evidence_index", query, top_k, ("doc_id", "break_id"))
+    # The index stores vectors and document ids, not the documents, so read each one here.
+    for h in hits:
+        try:
+            text, _ = investigation._read_document_text(h["doc_id"])
+        except Exception:  # a scan that OCR can't read shouldn't lose the other hits
+            text = None
+        h["text"] = text[:MAX_DOC_CHARS] if text else "(document could not be read)"
+    return hits
 
 
 def corporate_action_reference(query, top_k=2):

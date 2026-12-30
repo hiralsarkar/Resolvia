@@ -77,6 +77,19 @@ class Graph(unittest.TestCase):
         self.assertEqual(len(f["steps"]), investigator.MAX_ROUNDS)
         self.assertEqual(f["finding"], "Done.")
 
+    def test_document_search_returns_what_the_documents_say(self):
+        hits = investigator.search_documents("settlement instruction mismatch")
+        self.assertEqual(len(hits), 3)
+        for h in hits:
+            self.assertTrue(h["text"], f"{h['doc_id']} came back without its text")
+            self.assertEqual(set(h), {"doc_id", "break_id", "text", "similarity"})
+
+    def test_document_search_survives_an_unreadable_scan(self):
+        with mock.patch.object(investigator.investigation, "_read_document_text", side_effect=ImportError("no OCR")):
+            hits = investigator.search_documents("dividend notice")
+        self.assertEqual(len(hits), 3)
+        self.assertTrue(all("could not be read" in h["text"] for h in hits))
+
 
 if __name__ == "__main__":
     unittest.main()
